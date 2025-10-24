@@ -1,0 +1,294 @@
+/* Booking Form Styles */
+.booking-form-container {
+  max-width: 500px;
+  margin: 0 auto;
+  padding: 8px 8px 0 8px;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen',
+    'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.booking-form {
+  background: #ffffff;
+  border-radius: 8px;
+  box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+  padding: 12px 8px 8px 8px;
+  border: 1px solid #e2e8f0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+/* Responsive grid for mobile */
+@media (max-width: 900px) {
+  .booking-form {
+    grid-template-columns: 1fr;
+    gap: 18px;
+    padding: 16px;
+  }
+}
+
+/* Caretaker row flex for better alignment */
+.form-group.caretaker-row {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+@media (min-width: 600px) {
+  .form-group.caretaker-row > div {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+  .form-group.caretaker-row .submit-button {
+    margin-top: 0;
+  }
+
+}
+
+.booking-form-title {
+  font-size: 24px;
+  font-weight: 600;
+  text-align: center;
+  margin-bottom: 30px;
+  color: #2d3748;
+  grid-column: 1 / -1;
+}
+
+.form-group {
+  margin-bottom: 10px;
+}
+
+.form-label {
+  display: block;
+  margin-bottom: 4px;
+  font-weight: 500;
+  color: #4a5568;
+  font-size: 14px;
+}
+
+.form-input {
+  width: 100%;
+  padding: 12px 16px;
+  border: 2px solid #e2e8f0;
+  border-radius: 6px;
+  font-size: 16px;
+  transition: border-color 0.2s ease-in-out, box-shadow 0.2s ease-in-out;
+  background-color: #ffffff;
+}
+
+/* Time slot availability colors */
+.form-input select option {
+  padding: 8px;
+}
+
+select option[style*="color: green"] {
+  background-color: #f0fff4;
+  color: #22c55e !important;
+  font-weight: bold;
+}
+
+select option[style*="color: blue"] {
+  background-color: #eff6ff;
+  color: #3b82f6 !important;
+  font-weight: bold;
+}
+
+.form-input {
+  box-sizing: border-box;
+}
+
+.form-input:focus {
+  outline: none;
+  border-color: #4299e1;
+  box-shadow: 0 0 0 3px rgba(66, 153, 225, 0.1);
+}
+
+.form-input.error {
+  border-color: #e53e3e;
+}
+
+.form-input.error:focus {
+  border-color: #e53e3e;
+  box-shadow: 0 0 0 3px rgba(229, 62, 62, 0.1);
+}
+
+.form-input::placeholder {
+  color: #a0aec0;
+}
+
+.form-input:disabled {
+  background-color: #f7fafc;
+  color: #a0aec0;
+  cursor: not-allowed;
+}
+
+/* Date picker specific styles */
+.date-picker {
+  width: 100% !important;
+}
+
+.react-datepicker-wrapper {
+  width: 100%;
+}
+
+.react-datepicker__input-container {
+  width: 100%;
+}
+
+.react-datepicker {
+  border: 2px solid #e2e8f0 !important;
+  border-radius: 6px !important;
+  font-family: inherit !important;
+}
+
+.react-datepicker__header {
+  background-color: #4299e1 !important;
+  border-bottom: 1px solid #4299e1 !important;
+}
+
+.react-datepicker__current-month {
+  color: white !important;
+}
+
+.react-datepicker__day-name {
+  color: white !important;
+}
+
+.react-datepicker__day--selected {
+  background-color: #4299e1 !important;
+}
+
+.react-datepicker__day--selected:hover {
+  background-color: #3182ce !important;
+}
+
+.react-datepicker__day:hover {
+  background-color: #e6fffa !important;
+}
+
+/* Submit button */
+.submit-button {
+  min-width: 160px;
+  background-color: #4299e1;
+  color: white;
+  border: none;
+  padding: 10px 16px;
+  font-size: 16px;
+  font-weight: 600;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background-color 0.2s ease-in-out, transform 0.1s ease-in-out;
+  margin-top: 10px;
+}
+
+.submit-button:hover:not(:disabled) {
+  background-color: #3182ce;
+  transform: translateY(-1px);
+}
+
+.submit-button:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.submit-button:disabled {
+  background-color: #a0aec0;
+  cursor: not-allowed;
+  transform: none;
+}
+
+/* Error and info messages */
+.error-message {
+  display: block;
+  color: #e53e3e;
+  font-size: 14px;
+  margin-top: 6px;
+  font-weight: 500;
+}
+
+.info-message {
+  display: block;
+  color: #2b6cb0;
+  font-size: 14px;
+  margin-top: 6px;
+  font-style: italic;
+}
+
+/* Success/Error notification styles */
+.notification {
+  padding: 12px 16px;
+  border-radius: 6px;
+  margin-bottom: 20px;
+  font-weight: 500;
+}
+
+.notification.success {
+  background-color: #f0fff4;
+  color: #22543d;
+  border: 1px solid #9ae6b4;
+}
+
+.notification.error {
+  background-color: #fed7d7;
+  color: #742a2a;
+  border: 1px solid #fc8181;
+}
+
+/* Responsive design */
+@media (max-width: 768px) {
+  .booking-form-container {
+    padding: 4px 2px 0 2px;
+    margin: 0 2px;
+  }
+  .booking-form {
+    padding: 8px 2px 2px 2px;
+    gap: 8px;
+  }
+  .form-label {
+    margin-bottom: 2px;
+  }
+  .form-group {
+    margin-bottom: 6px;
+  }
+  .form-input {
+    padding: 8px 10px;
+    font-size: 16px; /* Prevent zoom on iOS */
+  }
+  .submit-button {
+    padding: 8px 12px;
+  }
+}
+
+/* Loading state */
+.form-input:disabled {
+  opacity: 0.6;
+}
+
+.submit-button:disabled {
+  opacity: 0.6;
+}
+
+/* Focus states for accessibility */
+.form-input:focus,
+.submit-button:focus {
+  outline: 2px solid #4299e1;
+  outline-offset: 2px;
+}
+
+/* High contrast mode support */
+@media (prefers-contrast: high) {
+  .booking-form {
+    border: 2px solid #000;
+  }
+  
+  .form-input {
+    border: 2px solid #000;
+  }
+  
+  .submit-button {
+    border: 2px solid #000;
+  }
+}
