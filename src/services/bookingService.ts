@@ -72,12 +72,22 @@ export const bookingService = {
   // Get booking count for a specific date and time
   getBookingCount: async (date: string, time: string): Promise<number> => {
     try {
-      console.log('📊 Frontend getting booking count for:', { date, time });
-      const response = await api.get(`/bookings/availability?date=${date}&time=${time}`);
-      console.log('📊 Booking count response:', response.data);
+      const url = `/bookings/availability?date=${date}&time=${time}`;
+      console.log('📊 Frontend making request to:', `${API_BASE_URL}${url}`);
+      console.log('📊 Frontend request params:', { date, time });
+      
+      const response = await api.get(url);
+      console.log('📊 Frontend received response:', response.data);
+      console.log('📊 Extracted booking count:', response.data.bookingCount || 0);
+      
       return response.data.bookingCount || 0;
     } catch (error) {
-      console.error('Error getting booking count:', error);
+      console.error('❌ Frontend error getting booking count:', error);
+      const err = error as any;
+      if (err.response) {
+        console.error('❌ Response status:', err.response.status);
+        console.error('❌ Response data:', err.response.data);
+      }
       return 0;
     }
   },

@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>API Test</title>
+</head>
+<body>
+    <h1>Booking API Test</h1>
+    <button onclick="testAPI()">Test API for 2025-10-26</button>
+    <div id="results"></div>
+
+    <script>
+        async function testAPI() {
+            const results = document.getElementById('results');
+            results.innerHTML = '<p>Testing API...</p>';
+            
+            try {
+                // Test the known slots with data
+                const testSlots = ['14:00', '17:00', '10:00'];
+                const date = '2025-10-26';
+                
+                for (const time of testSlots) {
+                    const response = await fetch(`http://localhost:3000/api/bookings/availability?date=${date}&time=${time}`);
+                    const data = await response.json();
+                    
+                    results.innerHTML += `<p>Slot ${time}: ${data.bookingCount} bookings (available: ${data.available})</p>`;
+                }
+            } catch (error) {
+                results.innerHTML += `<p>Error: ${error.message}</p>`;
+            }
+        }
+    </script>
+</body>
+</html>

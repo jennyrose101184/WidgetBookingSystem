@@ -138,12 +138,16 @@ const BookingForm: React.FC<BookingFormProps> = ({ onSuccess, onError }) => {
         const dateStr = formatDateForServer(formData.date!);
         
         console.log('🔍 Checking availability for date:', dateStr);
+        console.log('🔍 Original date object:', formData.date);
+        console.log('🔍 Formatted date string:', dateStr);
         
         try {
           // Make all requests in parallel for faster response
           const promises = TIME_SLOTS.map(async (slot) => {
             try {
+              console.log(`🔍 Fetching count for slot ${slot} on ${dateStr}`);
               const bookingCount = await bookingService.getBookingCount(dateStr, slot);
+              console.log(`📊 API returned for ${slot}: ${bookingCount} bookings`);
               return { slot, bookingCount };
             } catch (error) {
               console.error(`❌ Error checking slot ${slot}:`, error);
@@ -157,7 +161,13 @@ const BookingForm: React.FC<BookingFormProps> = ({ onSuccess, onError }) => {
           const counts: Record<string, number> = {};
           results.forEach(({ slot, bookingCount }) => {
             counts[slot] = bookingCount;
-            console.log(`📊 Slot ${slot}: ${bookingCount}/2 bookings`);
+            if (bookingCount === 0) {
+              console.log(`✅ Slot ${slot}: Available (${bookingCount}/2 bookings)`);
+            } else if (bookingCount === 1) {
+              console.log(`� Slot ${slot}: 1 spot left (${bookingCount}/2 bookings) - BLUE COLOR`);
+            } else if (bookingCount >= 2) {
+              console.log(`❌ Slot ${slot}: Full (${bookingCount}/2 bookings) - HIDDEN`);
+            }
           });
           
           console.log('📊 All slot counts loaded:', counts);
@@ -268,8 +278,11 @@ const BookingForm: React.FC<BookingFormProps> = ({ onSuccess, onError }) => {
             {TIME_SLOTS.map((slot) => {
               const bookingCount = slotBookingCounts[slot] || 0;
               
+              console.log(`🎯 Rendering slot ${slot}: bookingCount=${bookingCount}, slotBookingCounts=`, slotBookingCounts);
+              
               // If slot has 2 bookings, don't show it at all (disabled)
               if (bookingCount >= 2) {
+                console.log(`❌ Hiding slot ${slot} - full (${bookingCount} bookings)`);
                 return null;
               }
               
@@ -280,9 +293,11 @@ const BookingForm: React.FC<BookingFormProps> = ({ onSuccess, onError }) => {
               if (bookingCount === 0) {
                 displayText = `${slot} - Available`;
                 style = { color: 'green', fontWeight: 'bold' };
+                console.log(`✅ Slot ${slot} - GREEN (available)`);
               } else if (bookingCount === 1) {
                 displayText = `${slot} - 1 spot left`;
                 style = { color: 'blue', fontWeight: 'bold' };
+                console.log(`🔵 Slot ${slot} - BLUE (1 spot left)`);
               }
               
               return (

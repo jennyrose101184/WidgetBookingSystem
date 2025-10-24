@@ -13,7 +13,9 @@ app.use(cors({
   origin: [
     'https://jaehubservices.com',
     'http://localhost:5173',
-    'http://localhost:5174'
+    'http://localhost:5174',
+    'http://localhost:5175',
+    'http://localhost:5176'
   ],
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
