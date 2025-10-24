@@ -166,8 +166,7 @@ const BookingForm: React.FC<BookingFormProps> = ({ onSuccess, onError }) => {
           // Reset time if current selection is no longer available
           if (formData.time) {
             const currentSlotCount = counts[formData.time] || 0;
-            const isCurrentSlotDisabled = currentSlotCount >= 2 || 
-              (formData.service === 'Pet Grooming' && formData.time === '13:30');
+            const isCurrentSlotDisabled = currentSlotCount >= 2;
             
             if (isCurrentSlotDisabled) {
               console.log(`⚠️ Resetting time ${formData.time} - no longer available`);
@@ -184,14 +183,8 @@ const BookingForm: React.FC<BookingFormProps> = ({ onSuccess, onError }) => {
     } else {
       // Clear slot counts when no date is selected
       setSlotBookingCounts({});
-      
-      // Reset time if current selection conflicts with service restrictions
-      if (formData.time && formData.service === 'Pet Grooming' && formData.time === '13:30') {
-        console.log(`⚠️ Resetting time ${formData.time} - service restriction`);
-        setFormData(prev => ({ ...prev, time: '' }));
-      }
     }
-  }, [formData.date, formData.service]); // Add formData.service as dependency
+  }, [formData.date]); // Remove formData.service dependency since we no longer use it
 
   return (
     <div className="booking-form-container">
@@ -273,11 +266,6 @@ const BookingForm: React.FC<BookingFormProps> = ({ onSuccess, onError }) => {
           >
             <option value="">Select a time</option>
             {TIME_SLOTS.map((slot) => {
-              // Skip 13:30 slot if Pet Grooming is selected
-              if (formData.service === 'Pet Grooming' && slot === '13:30') {
-                return null;
-              }
-              
               const bookingCount = slotBookingCounts[slot] || 0;
               
               // If slot has 2 bookings, don't show it at all (disabled)
@@ -307,7 +295,6 @@ const BookingForm: React.FC<BookingFormProps> = ({ onSuccess, onError }) => {
           {errors.time && <span className="error-message">{errors.time}</span>}
           {formData.date && (() => {
             const availableSlotCount = TIME_SLOTS.filter(slot => {
-              if (formData.service === 'Pet Grooming' && slot === '13:30') return false;
               const bookingCount = slotBookingCounts[slot] || 0;
               return bookingCount < 2;
             }).length;
@@ -319,9 +306,6 @@ const BookingForm: React.FC<BookingFormProps> = ({ onSuccess, onError }) => {
             }
             return null; // Remove the "X slots available" message
           })()}
-          {formData.service === 'Pet Grooming' && (
-            <span className="info-message">⚠️ Note: 1:30 PM slot is not available for Pet Grooming services</span>
-          )}
         </div>
         {/* Caretaker & Submit */}
         <div className="form-group caretaker-row" style={{ gridColumn: '1 / -1', marginBottom: 0 }}>
@@ -343,7 +327,6 @@ const BookingForm: React.FC<BookingFormProps> = ({ onSuccess, onError }) => {
               type="submit"
               disabled={isSubmitting || (!!formData.date && (() => {
                 const availableSlotCount = TIME_SLOTS.filter(slot => {
-                  if (formData.service === 'Pet Grooming' && slot === '13:30') return false;
                   const bookingCount = slotBookingCounts[slot] || 0;
                   return bookingCount < 2;
                 }).length;
