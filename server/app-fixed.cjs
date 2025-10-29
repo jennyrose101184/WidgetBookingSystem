@@ -1,7 +1,8 @@
-// Working Pet Booking API Server
+// Clean Pet Booking API Server
 const express = require('express');
 const sql = require('mssql');
 const cors = require('cors');
+const nodemailer = require('nodemailer');
 const { body, validationResult } = require('express-validator');
 require('dotenv').config();
 
@@ -10,27 +11,59 @@ const port = process.env.PORT || 3000;
 
 // Middleware
 app.use(cors({
-  origin: [
-    'https://jaehubservices.com',
-    'http://localhost:5173',
-    'http://localhost:5174',
-    'http://localhost:5175',
-    'http://localhost:5176'
-  ],
+  origin: function (origin, callback) {
+    // Allow requests with no origin (like mobile apps or curl requests)
+    if (!origin) return callback(null, true);
+    
+    // Allow all localhost origins for development
+    if (origin.includes('localhost')) return callback(null, true);
+    
+    // Allow production origin
+    if (origin === 'https://jaehubservices.com') return callback(null, true);
+    
+    return callback(new Error('Not allowed by CORS'));
+  },
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization']
 }));
 app.use(express.json());
 
-// Simple test endpoint first
+// Simple test endpoint
 app.get('/api/test', (req, res) => {
-  console.log('✅ Test endpoint called');
   res.json({ 
     message: 'API is working!', 
     timestamp: new Date().toISOString(),
     port: port
   });
+});
+
+// Test email endpoint
+app.get('/api/test-email', async (req, res) => {
+  try {
+    console.log('🧪 Testing email configuration...');
+    if (!transporter) {
+      return res.json({ success: false, message: 'Email transporter not configured' });
+    }
+
+    const testMailOptions = {
+      from: 'admin@jaehubservices.com',
+      to: 'jennyrosesingueo@gmail.com',
+      subject: 'Test Email from Pet Booking System',
+      html: `
+        <h2>Test Email</h2>
+        <p>This is a test email to verify the email configuration.</p>
+        <p>Sent at: ${new Date().toLocaleString()}</p>
+      `
+    };
+
+    await transporter.sendMail(testMailOptions);
+    console.log('✅ Test email sent successfully!');
+    res.json({ success: true, message: 'Test email sent successfully!' });
+  } catch (error) {
+    console.error('❌ Test email failed:', error.message);
+    res.json({ success: false, message: 'Test email failed: ' + error.message });
+  }
 });
 
 // Database configuration
@@ -55,30 +88,118 @@ const connectToDatabase = async () => {
   try {
     if (process.env.DB_USER && process.env.DB_PASSWORD && process.env.DB_SERVER && process.env.DB_DATABASE) {
       await sql.connect(config);
-      console.log('✅ Connected to MS SQL Server');
       dbConnected = true;
-      
-      // Test if Bookings table exists
-      try {
-        const testQuery = 'SELECT COUNT(*) as count FROM Bookings';
-        const request = new sql.Request();
-        const result = await request.query(testQuery);
-        console.log(`📊 Found ${result.recordset[0].count} existing bookings in database`);
-      } catch (tableError) {
-        console.log('⚠️ Bookings table may not exist:', tableError.message);
-      }
     } else {
-      console.log('⚠️ Database credentials not found, running without database');
       dbConnected = false;
     }
   } catch (err) {
-    console.error('❌ Database connection failed:', err.message);
     dbConnected = false;
   }
 };
 
 // Initialize database connection
 connectToDatabase();
+
+// Email configuration - GoDaddy SMTP
+let transporter = null;
+try {
+  transporter = nodemailer.createTransport({
+    host: 'smtpout.secureserver.net', // GoDaddy SMTP
+    port: 587, // Try port 587 with STARTTLS
+    secure: false, // false for STARTTLS
+    auth: {
+      user: 'admin@jaehubservices.com',
+      pass: 'October@1184J3NnY',
+    },
+    tls: {
+      ciphers: 'SSLv3',
+      rejectUnauthorized: false
+    }
+  });
+  console.log('Email transporter configured with GoDaddy SMTP (port 587)');
+} catch (emailError) {
+  console.log('Email configuration failed:', emailError.message);
+}
+
+// Send email notification function
+const sendBookingNotification = async (bookingData) => {
+  console.log('📧 Starting email notification process...');
+  try {
+    if (!transporter) {
+      console.log('❌ Email not configured - skipping notification');
+      return;
+    }
+
+    console.log('📋 Booking data received:', JSON.stringify(bookingData, null, 2));
+
+    const mailOptions = {
+      from: 'admin@jaehubservices.com',
+      to: 'jennyrosesingueo@gmail.com',
+      subject: 'New Pet Booking Received',
+      html: `
+        <h2>New Pet Booking Notification</h2>
+        <p>A new booking has been received with the following details:</p>
+        
+        <table style="border-collapse: collapse; width: 100%;">
+          <tr style="background-color: #f2f2f2;">
+            <td style="border: 1px solid #ddd; padding: 8px; font-weight: bold;">Full Name:</td>
+            <td style="border: 1px solid #ddd; padding: 8px;">${bookingData.fullName}</td>
+          </tr>
+          <tr>
+            <td style="border: 1px solid #ddd; padding: 8px; font-weight: bold;">Contact Number:</td>
+            <td style="border: 1px solid #ddd; padding: 8px;">${bookingData.contactNumber}</td>
+          </tr>
+          <tr style="background-color: #f2f2f2;">
+            <td style="border: 1px solid #ddd; padding: 8px; font-weight: bold;">Email:</td>
+            <td style="border: 1px solid #ddd; padding: 8px;">${bookingData.email}</td>
+          </tr>
+          <tr>
+            <td style="border: 1px solid #ddd; padding: 8px; font-weight: bold;">Service:</td>
+            <td style="border: 1px solid #ddd; padding: 8px;">${bookingData.service}</td>
+          </tr>
+          <tr style="background-color: #f2f2f2;">
+            <td style="border: 1px solid #ddd; padding: 8px; font-weight: bold;">Date:</td>
+            <td style="border: 1px solid #ddd; padding: 8px;">${new Date(bookingData.date).toLocaleDateString()}</td>
+          </tr>
+          <tr>
+            <td style="border: 1px solid #ddd; padding: 8px; font-weight: bold;">Time:</td>
+            <td style="border: 1px solid #ddd; padding: 8px;">${bookingData.time}</td>
+          </tr>
+          <tr style="background-color: #f2f2f2;">
+            <td style="border: 1px solid #ddd; padding: 8px; font-weight: bold;">Caretaker:</td>
+            <td style="border: 1px solid #ddd; padding: 8px;">${bookingData.caretaker}</td>
+          </tr>
+          <tr>
+            <td style="border: 1px solid #ddd; padding: 8px; font-weight: bold;">Status:</td>
+            <td style="border: 1px solid #ddd; padding: 8px;">${bookingData.status || 'Pending'}</td>
+          </tr>
+        </table>
+        
+        <p style="margin-top: 20px;">
+          <strong>Booking ID:</strong> ${bookingData.Id || bookingData.id || 'N/A'}<br>
+          <strong>Date Received:</strong> ${new Date().toLocaleString()}
+        </p>
+        
+        <hr style="margin: 20px 0;">
+        <p style="color: #666; font-size: 12px;">
+          This is an automated notification from the Pet Booking System.
+        </p>
+      `,
+    };
+
+    console.log('📤 Sending email with options:', {
+      from: mailOptions.from,
+      to: mailOptions.to,
+      subject: mailOptions.subject
+    });
+
+    await transporter.sendMail(mailOptions);
+    console.log('✅ Booking notification email sent successfully to jennyrosesingueo@gmail.com');
+  } catch (error) {
+    console.error('❌ Error sending booking notification email:', error.message);
+    console.error('❌ Full error:', error);
+  }
+};
 
 // Validation middleware
 const validateBooking = [
@@ -91,19 +212,15 @@ const validateBooking = [
   body('caretaker').trim().isLength({ min: 1 }).withMessage('Caretaker is required'),
 ];
 
-// In-memory storage fallback for when database is not available
+// In-memory storage fallback
 let inMemoryBookings = [];
 let nextId = 1;
 
 // Create booking endpoint
 app.post('/api/bookings', validateBooking, async (req, res) => {
   try {
-    console.log('📝 Booking request received:', req.body);
-    
-    // Check validation errors
     const errors = validationResult(req);
     if (!errors.isEmpty()) {
-      console.log('❌ Validation errors:', errors.array());
       return res.status(400).json({ 
         error: 'Validation failed', 
         details: errors.array() 
@@ -114,9 +231,6 @@ app.post('/api/bookings', validateBooking, async (req, res) => {
 
     if (dbConnected) {
       // Use database
-      console.log('💾 Saving to database...');
-      
-      // Check for existing bookings (max 2 per slot)
       const checkQuery = `
         SELECT COUNT(*) as count 
         FROM Bookings 
@@ -128,20 +242,18 @@ app.post('/api/bookings', validateBooking, async (req, res) => {
       checkRequest.input('time', sql.NVarChar(10), time);
       
       const checkResult = await checkRequest.query(checkQuery);
-      console.log('🔍 Existing bookings for slot:', checkResult.recordset[0].count);
       
       if (checkResult.recordset[0].count >= 2) {
-        console.log('❌ Time slot fully booked');
         return res.status(409).json({ 
           error: 'Time slot is fully booked (maximum 2 appointments per slot)' 
         });
       }
 
-      // Insert new booking
+      // Insert new booking with Status and DateUpdated fields
       const insertQuery = `
-        INSERT INTO Bookings (FullName, ContactNumber, Email, Service, Date, Time, Caretaker)
+        INSERT INTO Bookings (FullName, ContactNumber, Email, Service, Date, Time, Caretaker, Status, DateAdded, DateUpdated)
         OUTPUT INSERTED.*
-        VALUES (@fullName, @contactNumber, @email, @service, @date, @time, @caretaker)
+        VALUES (@fullName, @contactNumber, @email, @service, @date, @time, @caretaker, @status, @dateAdded, @dateUpdated)
       `;
 
       const request = new sql.Request();
@@ -152,9 +264,19 @@ app.post('/api/bookings', validateBooking, async (req, res) => {
       request.input('date', sql.Date, date);
       request.input('time', sql.NVarChar(10), time);
       request.input('caretaker', sql.NVarChar(50), caretaker);
+  // Provide explicit DateAdded and DateUpdated parameters to avoid DB defaults issues
+  const now = new Date();
+  request.input('status', sql.NVarChar(50), 'Pending');
+  request.input('dateAdded', sql.DateTime, now);
+  request.input('dateUpdated', sql.DateTime, now);
 
       const result = await request.query(insertQuery);
-      console.log('✅ Booking saved to database:', result.recordset[0]);
+      
+      // Send email notification
+      await sendBookingNotification({
+        ...req.body,
+        ...result.recordset[0]
+      });
       
       res.status(201).json({
         message: 'Booking created successfully',
@@ -162,14 +284,9 @@ app.post('/api/bookings', validateBooking, async (req, res) => {
       });
     } else {
       // Use in-memory storage
-      console.log('💾 Saving to memory...');
-      
-      // Check for existing bookings (max 2 per slot)
       const existingBookings = inMemoryBookings.filter(b => b.date === date && b.time === time);
-      console.log('🔍 Existing bookings for slot:', existingBookings.length);
       
       if (existingBookings.length >= 2) {
-        console.log('❌ Time slot fully booked');
         return res.status(409).json({ 
           error: 'Time slot is fully booked (maximum 2 appointments per slot)' 
         });
@@ -184,11 +301,14 @@ app.post('/api/bookings', validateBooking, async (req, res) => {
         date,
         time,
         caretaker,
+        status: 'Pending',
         createdAt: new Date().toISOString()
       };
 
       inMemoryBookings.push(newBooking);
-      console.log('✅ Booking saved to memory:', newBooking);
+
+      // Send email notification
+      await sendBookingNotification(newBooking);
 
       res.status(201).json({
         message: 'Booking created successfully',
@@ -197,7 +317,7 @@ app.post('/api/bookings', validateBooking, async (req, res) => {
     }
 
   } catch (error) {
-    console.error('❌ Error creating booking:', error);
+    console.error('Booking creation error:', error);
     res.status(500).json({ 
       error: 'Internal server error',
       details: error.message
@@ -209,7 +329,6 @@ app.post('/api/bookings', validateBooking, async (req, res) => {
 app.get('/api/bookings/availability', async (req, res) => {
   try {
     const { date, time } = req.query;
-    console.log('🔍 Checking availability for:', { date, time });
     
     if (!date || !time) {
       return res.status(400).json({ 
@@ -221,8 +340,7 @@ app.get('/api/bookings/availability', async (req, res) => {
 
     if (dbConnected) {
       const query = `
-        SELECT COUNT(*) as count, 
-               STRING_AGG(CONCAT(FullName, ' (', Email, ')'), ', ') as bookings
+        SELECT COUNT(*) as count
         FROM Bookings 
         WHERE CAST(Date as DATE) = CAST(@date as DATE) AND Time = @time
       `;
@@ -233,14 +351,6 @@ app.get('/api/bookings/availability', async (req, res) => {
       
       const result = await request.query(query);
       bookingCount = result.recordset[0].count;
-      const existingBookings = result.recordset[0].bookings;
-      
-      console.log('💾 Database query result:', {
-        count: bookingCount,
-        existingBookings: existingBookings || 'None',
-        queryDate: date,
-        queryTime: time
-      });
     } else {
       // Use in-memory storage
       const existingBookings = inMemoryBookings.filter(b => {
@@ -249,13 +359,10 @@ app.get('/api/bookings/availability', async (req, res) => {
         return bookingDate === queryDate && b.time === time;
       });
       bookingCount = existingBookings.length;
-      console.log('💾 In-memory bookings found:', existingBookings.map(b => `${b.fullName} (${b.email})`));
     }
 
     const isAvailable = bookingCount < 2;
-    const status = bookingCount === 0 ? 'Available' : bookingCount === 1 ? '1 spot left' : 'Fully booked';
-    
-    console.log(`📊 Slot ${time} on ${date}: ${bookingCount}/2 bookings - ${status}`);
+    const status = bookingCount === 0 ? 'Available' : bookingCount === 1 ? '1 slot left' : 'Slot not available';
     
     res.json({ 
       available: isAvailable,
@@ -263,7 +370,6 @@ app.get('/api/bookings/availability', async (req, res) => {
       status: status
     });
   } catch (error) {
-    console.error('❌ Error checking availability:', error);
     res.status(500).json({ 
       error: 'Internal server error',
       details: error.message
@@ -273,11 +379,8 @@ app.get('/api/bookings/availability', async (req, res) => {
 
 // Health check endpoint
 app.get('/api/health', async (req, res) => {
-  console.log('❤️ Health check called');
-  
   try {
     if (dbConnected) {
-      // Test database connection
       const testQuery = 'SELECT 1 as test';
       const request = new sql.Request();
       const result = await request.query(testQuery);
@@ -308,13 +411,10 @@ app.get('/api/health', async (req, res) => {
 // Get all bookings
 app.get('/api/bookings', async (req, res) => {
   try {
-    console.log('📋 Getting all bookings');
-    
     if (dbConnected) {
       const query = 'SELECT * FROM Bookings ORDER BY Date, Time';
       const request = new sql.Request();
       const result = await request.query(query);
-      console.log(`📊 Found ${result.recordset.length} bookings in database`);
       res.json(result.recordset);
     } else {
       const sortedBookings = inMemoryBookings.sort((a, b) => {
@@ -323,47 +423,27 @@ app.get('/api/bookings', async (req, res) => {
         }
         return a.date.localeCompare(b.date);
       });
-      console.log(`📊 Found ${sortedBookings.length} bookings in memory`);
       res.json(sortedBookings);
     }
   } catch (error) {
-    console.error('❌ Error fetching bookings:', error);
     res.status(500).json({ 
       error: 'Internal server error' 
     });
   }
 });
 
-// Debug endpoint to see what bookings exist for a specific date
-app.get('/api/debug/bookings/:date', async (req, res) => {
-  try {
-    const { date } = req.params;
-    console.log('🔍 Debug: Getting bookings for date:', date);
-    
-    if (dbConnected) {
-      const query = 'SELECT * FROM Bookings WHERE Date = @date ORDER BY Time';
-      const request = new sql.Request();
-      request.input('date', sql.Date, date);
-      const result = await request.query(query);
-      console.log(`📊 Debug: Found ${result.recordset.length} bookings for ${date}`);
-      res.json(result.recordset);
-    } else {
-      const bookingsForDate = inMemoryBookings.filter(b => b.date === date);
-      console.log(`📊 Debug: Found ${bookingsForDate.length} bookings for ${date} in memory`);
-      res.json(bookingsForDate);
-    }
-  } catch (error) {
-    console.error('❌ Debug error:', error);
-    res.status(500).json({ error: 'Internal server error' });
-  }
-});
-
 // Start server
 app.listen(port, () => {
-  console.log(`🚀 Booking API server running on port ${port}`);
-  console.log(`📍 Test: http://localhost:${port}/api/test`);
-  console.log(`❤️  Health: http://localhost:${port}/api/health`);
-  console.log(`💾 Database: ${dbConnected ? 'Connected' : 'Using in-memory storage'}`);
+  console.log(`Server running on port ${port}`);
+});
+
+// Handle unhandled rejections
+process.on('unhandledRejection', (reason, promise) => {
+  console.error('Unhandled Rejection at:', promise, 'reason:', reason);
+});
+
+process.on('uncaughtException', (error) => {
+  console.error('Uncaught Exception:', error);
 });
 
 module.exports = app;
