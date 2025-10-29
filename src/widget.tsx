@@ -8,14 +8,12 @@ import './types/global';
   init: (containerId: string, options: { apiUrl?: string } = {}) => {
     const container = document.getElementById(containerId);
     if (!container) {
-      console.error(`Container with id "${containerId}" not found`);
       return;
     }
 
     // Set API URL if provided
     if (options.apiUrl) {
       // You could set this in a global config or pass it as props
-      console.log('API URL set to:', options.apiUrl);
     }
 
     const root = createRoot(container);

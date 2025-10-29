@@ -4,7 +4,6 @@ import 'react-datepicker/dist/react-datepicker.css';
 import type { BookingFormData } from '../types/booking';
 import { TIME_SLOTS, SERVICES } from '../types/booking';
 import { bookingService } from '../services/bookingService';
-import { formatDateForServer } from '../utils/dateUtils';
 import './BookingForm.css';
 
 interface BookingFormProps {
@@ -25,7 +24,47 @@ const BookingForm: React.FC<BookingFormProps> = ({ onSuccess, onError }) => {
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [slotBookingCounts, setSlotBookingCounts] = useState<Record<string, number>>({});
+  const [slotAvailability, setSlotAvailability] = useState<Record<string, { available: boolean; bookingCount: number; status: string }>>({});
+  const [isLoadingAvailability, setIsLoadingAvailability] = useState(false);
+
+  // Check slot availability for a specific date
+  const checkSlotAvailability = async (selectedDate: Date) => {
+    if (!selectedDate) return;
+    
+    console.log('🔍 Checking availability for date:', selectedDate);
+    setIsLoadingAvailability(true);
+    const availability: Record<string, { available: boolean; bookingCount: number; status: string }> = {};
+    
+    try {
+      for (const timeSlot of TIME_SLOTS) {
+        const dateStr = selectedDate.toISOString().split('T')[0];
+        console.log(`🕐 Checking slot ${timeSlot} for ${dateStr}`);
+        const result = await bookingService.checkAvailability(dateStr, timeSlot);
+        console.log(`📊 Result for ${timeSlot}:`, result);
+        
+        availability[timeSlot] = {
+          available: result.available,
+          bookingCount: result.bookingCount,
+          status: result.status
+        };
+      }
+      console.log('📋 Final availability:', availability);
+      setSlotAvailability(availability);
+    } catch (error) {
+      console.error('❌ Error checking availability:', error);
+    } finally {
+      setIsLoadingAvailability(false);
+    }
+  };
+
+  // Check availability when date changes
+  useEffect(() => {
+    if (formData.date) {
+      checkSlotAvailability(formData.date);
+    } else {
+      setSlotAvailability({});
+    }
+  }, [formData.date]);
 
   // Validate form fields
   const validateForm = (): boolean => {
@@ -48,25 +87,28 @@ const BookingForm: React.FC<BookingFormProps> = ({ onSuccess, onError }) => {
     }
 
     if (!formData.service) {
-      newErrors.service = 'Please select a service';
+      newErrors.service = 'Service is required';
     }
 
     if (!formData.date) {
-      newErrors.date = 'Please select a date';
+      newErrors.date = 'Date is required';
     }
 
     if (!formData.time) {
-      newErrors.time = 'Please select a time';
+      newErrors.time = 'Time is required';
+    } else if (formData.date && slotAvailability[formData.time] && !slotAvailability[formData.time].available) {
+      newErrors.time = 'This time slot is not available';
     }
+
     if (!formData.caretaker) {
-      newErrors.caretaker = 'Please select who will take care of your pet';
+      newErrors.caretaker = 'Caretaker is required';
     }
 
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
 
-  // Handle form submission
+  // Submit form
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     
@@ -77,7 +119,13 @@ const BookingForm: React.FC<BookingFormProps> = ({ onSuccess, onError }) => {
     setIsSubmitting(true);
     try {
       await bookingService.createBooking(formData);
-      // Reset form including caretaker
+      
+      // Refresh availability for the selected date
+      if (formData.date) {
+        await checkSlotAvailability(formData.date);
+      }
+      
+      // Reset form
       setFormData({
         fullName: '',
         contactNumber: '',
@@ -88,35 +136,17 @@ const BookingForm: React.FC<BookingFormProps> = ({ onSuccess, onError }) => {
         caretaker: '',
       });
       setErrors({});
-      onSuccess?.('Booking created successfully! We will contact you soon.');
-    } catch (error: any) {
-      // Log the full error object for debugging
-      console.error('Booking error:', error);
-      let errorMessage = 'Failed to create booking';
-      if (error?.response) {
-        errorMessage = `Error ${error.response.status}: ${error.response.data?.message || error.response.statusText}`;
-      } else if (error instanceof Error) {
-        // Try to include stack trace or JSON if available
-        errorMessage = error.message;
-        if (error.stack) {
-          errorMessage += `\nStack: ${error.stack}`;
-        }
-        if ((error as any).toJSON) {
-          errorMessage += `\nDetails: ${JSON.stringify((error as any).toJSON())}`;
-        }
-      } else if (typeof error === 'object' && error !== null) {
-        errorMessage = JSON.stringify(error);
-      } else if (typeof error === 'string') {
-        errorMessage = error;
-      }
-      onError?.(errorMessage);
+      
+      onSuccess?.('Booking created successfully!');
+    } catch (error) {
+      onError?.(error instanceof Error ? error.message : 'Failed to create booking');
     } finally {
       setIsSubmitting(false);
     }
   };
 
   // Handle input changes
-  const handleInputChange = (field: keyof BookingFormData, value: string | Date | null) => {
+  const handleInputChange = (field: keyof BookingFormData, value: any) => {
     setFormData(prev => ({
       ...prev,
       [field]: value,
@@ -130,71 +160,6 @@ const BookingForm: React.FC<BookingFormProps> = ({ onSuccess, onError }) => {
       });
     }
   };
-
-    // Check availability when date or service changes
-  useEffect(() => {
-    if (formData.date) {
-      const checkSlots = async () => {
-        const dateStr = formatDateForServer(formData.date!);
-        
-        console.log('🔍 Checking availability for date:', dateStr);
-        console.log('🔍 Original date object:', formData.date);
-        console.log('🔍 Formatted date string:', dateStr);
-        
-        try {
-          // Make all requests in parallel for faster response
-          const promises = TIME_SLOTS.map(async (slot) => {
-            try {
-              console.log(`🔍 Fetching count for slot ${slot} on ${dateStr}`);
-              const bookingCount = await bookingService.getBookingCount(dateStr, slot);
-              console.log(`📊 API returned for ${slot}: ${bookingCount} bookings`);
-              return { slot, bookingCount };
-            } catch (error) {
-              console.error(`❌ Error checking slot ${slot}:`, error);
-              return { slot, bookingCount: 0 };
-            }
-          });
-          
-          const results = await Promise.all(promises);
-          
-          // Convert results to counts object
-          const counts: Record<string, number> = {};
-          results.forEach(({ slot, bookingCount }) => {
-            counts[slot] = bookingCount;
-            if (bookingCount === 0) {
-              console.log(`✅ Slot ${slot}: Available (${bookingCount}/2 bookings)`);
-            } else if (bookingCount === 1) {
-              console.log(`� Slot ${slot}: 1 spot left (${bookingCount}/2 bookings) - BLUE COLOR`);
-            } else if (bookingCount >= 2) {
-              console.log(`❌ Slot ${slot}: Full (${bookingCount}/2 bookings) - HIDDEN`);
-            }
-          });
-          
-          console.log('📊 All slot counts loaded:', counts);
-          setSlotBookingCounts(counts);
-          
-          // Reset time if current selection is no longer available
-          if (formData.time) {
-            const currentSlotCount = counts[formData.time] || 0;
-            const isCurrentSlotDisabled = currentSlotCount >= 2;
-            
-            if (isCurrentSlotDisabled) {
-              console.log(`⚠️ Resetting time ${formData.time} - no longer available`);
-              setFormData(prev => ({ ...prev, time: '' }));
-            }
-          }
-        } catch (error) {
-          console.error('❌ Error checking slot availability:', error);
-        }
-      };
-      
-      // Execute immediately without delay
-      checkSlots();
-    } else {
-      // Clear slot counts when no date is selected
-      setSlotBookingCounts({});
-    }
-  }, [formData.date]); // Remove formData.service dependency since we no longer use it
 
   return (
     <div className="booking-form-container">
@@ -212,7 +177,9 @@ const BookingForm: React.FC<BookingFormProps> = ({ onSuccess, onError }) => {
           />
           {errors.fullName && <span className="error-message">{errors.fullName}</span>}
         </div>
-        <div className="form-group" style={{ gridColumn: '1 / -1' }}>
+
+        {/* Contact Number & Email */}
+        <div className="form-group">
           <label htmlFor="contactNumber" className="form-label">Contact Number *</label>
           <input
             type="tel"
@@ -220,24 +187,26 @@ const BookingForm: React.FC<BookingFormProps> = ({ onSuccess, onError }) => {
             value={formData.contactNumber}
             onChange={(e) => handleInputChange('contactNumber', e.target.value)}
             className={`form-input ${errors.contactNumber ? 'error' : ''}`}
-            placeholder="Enter your contact number"
+            placeholder="+63 XXX XXX XXXX"
           />
           {errors.contactNumber && <span className="error-message">{errors.contactNumber}</span>}
         </div>
-        {/* Email & Service */}
-        <div className="form-group" style={{ gridColumn: '1 / -1' }}>
-          <label htmlFor="email" className="form-label">Email Address *</label>
+
+        <div className="form-group">
+          <label htmlFor="email" className="form-label">Email *</label>
           <input
             type="email"
             id="email"
             value={formData.email}
             onChange={(e) => handleInputChange('email', e.target.value)}
             className={`form-input ${errors.email ? 'error' : ''}`}
-            placeholder="Enter your email address"
+            placeholder="your.email@example.com"
           />
           {errors.email && <span className="error-message">{errors.email}</span>}
         </div>
-        <div className="form-group" style={{ gridColumn: '1 / -1' }}>
+
+        {/* Service & Date */}
+        <div className="form-group">
           <label htmlFor="service" className="form-label">Service *</label>
           <select
             id="service"
@@ -247,81 +216,67 @@ const BookingForm: React.FC<BookingFormProps> = ({ onSuccess, onError }) => {
           >
             <option value="">Select a service</option>
             {SERVICES.map((service) => (
-              <option key={service} value={service}>{service}</option>
+              <option key={service} value={service}>
+                {service}
+              </option>
             ))}
           </select>
           {errors.service && <span className="error-message">{errors.service}</span>}
         </div>
-        {/* Date & Time */}
-        <div className="form-group" style={{ gridColumn: '1 / -1' }}>
-          <label className="form-label">Appointment Date *</label>
+
+        <div className="form-group">
+          <label htmlFor="date" className="form-label">Appointment Date *</label>
           <DatePicker
+            id="date"
             selected={formData.date}
             onChange={(date) => handleInputChange('date', date)}
-            dateFormat="dd/MM/yyyy"
             minDate={new Date()}
-            className={`form-input date-picker ${errors.date ? 'error' : ''}`}
-            placeholderText="Select appointment date"
+            dateFormat="dd/MM/yyyy"
+            placeholderText="Select date"
+            className={`form-input ${errors.date ? 'error' : ''}`}
           />
           {errors.date && <span className="error-message">{errors.date}</span>}
         </div>
+
+        {/* Time */}
         <div className="form-group" style={{ gridColumn: '1 / -1' }}>
-          <label htmlFor="time" className="form-label">Appointment Time *</label>
+          <label htmlFor="time" className="form-label">
+            Appointment Time * 
+            {isLoadingAvailability && <span style={{ fontSize: '0.85em', color: '#666', marginLeft: '8px' }}>(Checking availability...)</span>}
+          </label>
           <select
             id="time"
             value={formData.time}
             onChange={(e) => handleInputChange('time', e.target.value)}
             className={`form-input ${errors.time ? 'error' : ''}`}
-            disabled={!formData.date}
+            disabled={!formData.date || isLoadingAvailability}
           >
             <option value="">Select a time</option>
             {TIME_SLOTS.map((slot) => {
-              const bookingCount = slotBookingCounts[slot] || 0;
+              const availability = slotAvailability[slot];
+              const isDisabled = availability && !availability.available;
+              const statusText = availability ? ` - ${availability.status}` : '';
               
-              console.log(`🎯 Rendering slot ${slot}: bookingCount=${bookingCount}, slotBookingCounts=`, slotBookingCounts);
-              
-              // If slot has 2 bookings, don't show it at all (disabled)
-              if (bookingCount >= 2) {
-                console.log(`❌ Hiding slot ${slot} - full (${bookingCount} bookings)`);
-                return null;
-              }
-              
-              // Determine display text and style based on booking count
-              let displayText = slot;
-              let style: React.CSSProperties = {};
-              
-              if (bookingCount === 0) {
-                displayText = `${slot} - Available`;
-                style = { color: 'green', fontWeight: 'bold' };
-                console.log(`✅ Slot ${slot} - GREEN (available)`);
-              } else if (bookingCount === 1) {
-                displayText = `${slot} - 1 spot left`;
-                style = { color: 'blue', fontWeight: 'bold' };
-                console.log(`🔵 Slot ${slot} - BLUE (1 spot left)`);
-              }
+              console.log(`🎯 Rendering slot ${slot}:`, { availability, isDisabled, statusText });
               
               return (
-                <option key={slot} value={slot} style={style}>
-                  {displayText}
+                <option 
+                  key={slot} 
+                  value={slot}
+                  disabled={isDisabled}
+                  style={{
+                    color: isDisabled ? '#999' : 
+                           availability?.bookingCount === 1 ? '#ff9500' : '#000'
+                  }}
+                >
+                  {slot}{statusText}
                 </option>
               );
-            }).filter(Boolean)}
+            })}
           </select>
           {errors.time && <span className="error-message">{errors.time}</span>}
-          {formData.date && (() => {
-            const availableSlotCount = TIME_SLOTS.filter(slot => {
-              const bookingCount = slotBookingCounts[slot] || 0;
-              return bookingCount < 2;
-            }).length;
-            
-            if (availableSlotCount === 0) {
-              return (
-                <span className="info-message">❌ No available slots for this date - all slots are fully booked</span>
-              );
-            }
-            return null; // Remove the "X slots available" message
-          })()}
         </div>
+
         {/* Caretaker & Submit */}
         <div className="form-group caretaker-row" style={{ gridColumn: '1 / -1', marginBottom: 0 }}>
           <label htmlFor="caretaker" className="form-label">Who will take care of my pet? *</label>
@@ -340,13 +295,7 @@ const BookingForm: React.FC<BookingFormProps> = ({ onSuccess, onError }) => {
             </select>
             <button
               type="submit"
-              disabled={isSubmitting || (!!formData.date && (() => {
-                const availableSlotCount = TIME_SLOTS.filter(slot => {
-                  const bookingCount = slotBookingCounts[slot] || 0;
-                  return bookingCount < 2;
-                }).length;
-                return availableSlotCount === 0;
-              })())}
+              disabled={isSubmitting}
               className="submit-button"
               style={{ marginTop: 0 }}
             >
